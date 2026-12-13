@@ -628,3 +628,53 @@ export function generateDemoVoiceBuffer(ctx: BaseAudioContext): AudioBuffer {
 
   return buffer;
 }
+
+/**
+ * Synthesize a realistic studio reverb impulse response (IR) for Web Audio ConvolverNode.
+ * Models early reflections + exponentially decaying velvet/gaussian tail with damping.
+ */
+export function createReverbImpulseResponse(
+  ctx: BaseAudioContext,
+  decaySec: number,
+  roomType: 'studio' | 'vocal-booth' | 'hall' | 'cinema'
+): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const duration = Math.max(0.15, Math.min(5.0, decaySec));
+  const length = Math.floor(sr * duration);
+  const ir = ctx.createBuffer(2, length, sr);
+
+  // Room-specific early reflection timing (in ms) and density
+  const roomConfig = {
+    'vocal-booth': { earlyMs: [4, 9, 14, 19], earlyGain: 0.42, curve: 3.4 },
+    studio: { earlyMs: [7, 13, 21, 29, 38], earlyGain: 0.5, curve: 2.8 },
+    hall: { earlyMs: [15, 27, 41, 58, 76, 95], earlyGain: 0.58, curve: 2.2 },
+    cinema: { earlyMs: [18, 34, 52, 74, 102, 130], earlyGain: 0.65, curve: 1.9 },
+  }[roomType];
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+
+    // Diffuse exponentially decaying tail
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const decay = Math.pow(1 - t, roomConfig.curve);
+      const noise = Math.random() * 2 - 1;
+      // Smooth attack fade-in over first 8ms to avoid harsh impulse click
+      const fadeIn = Math.min(1, i / Math.max(1, sr * 0.008));
+      data[i] = noise * decay * fadeIn * 0.45;
+    }
+
+    // Add distinct early reflections for realistic room spatial depth
+    roomConfig.earlyMs.forEach((ms, idx) => {
+      const jitter = ch === 1 ? 1.5 : 0; // subtle stereo width
+      const sampleIdx = Math.floor(((ms + jitter) / 1000) * sr);
+      if (sampleIdx < length) {
+        const amp = roomConfig.earlyGain * Math.pow(0.76, idx);
+        data[sampleIdx] += (idx % 2 === 0 ? 1 : -1) * amp;
+      }
+    });
+  }
+
+  return ir;
+}
+

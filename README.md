@@ -19,9 +19,11 @@
   - **高通低切 (Low-Cut) + 5段参数均衡器 (Parametric EQ)**：实时频响曲线可视化，快速去喷麦、去闷浊、提清晰度与空气感。
   - **齿音消除 (De-Esser)**：分频段动态压制 4.5kHz–9.5kHz 刺耳齿音，保留人声主体自然度。
   - **动态压缩器 (Dynamics Compressor)**：阈值、压缩比、启动/释放时间、增益补偿全参数可调。
+  - **人声卷积混响 (Vocal Reverb)**：内置「人声棚 / 演播室 / 温暖大厅 / 剧场影院」4 种合成脉冲空间，支持干湿比、混响尾音时长、预延迟（保留吐字清晰度）与高频阻尼调节。
   - **响度标准化 & 防爆音硬限制器**：支持按目标 **LUFS**（如广播 -16 LUFS、短视频/B站 -14 LUFS）或峰值 **dBFS** 自动匹配响度，并附带软拐点砖墙限制器防止削波。
   - **6 套一键人声预设** + **播放中无缝 A/B 对比**（原始干声 vs AU 优化）。
-- **配音提词器与多片段库**：内置可编辑提词器（字号、匀速自动滚屏、阅读基线），支持多条录音标星优选，以及 **16-bit / 24-bit 无损 WAV** 导出。
+- **DAW 级全局快捷键**：支持 `Space` 播放/暂停、`R` 录音/停止、`A/B/Tab` 即时对比、`E / Ctrl+Enter` 渲染优化等，按 `?` 随时呼出快捷键速查面板。
+- **配音提词器、多片段库与 Windows 桌面端**：内置可编辑提词器、多条录音标星优选与 **16-bit / 24-bit 无损 WAV** 导出，并支持基于 Electron 一键打包为 Windows 绿色免安装 `.exe` 桌面端。
 
 ---
 
@@ -47,10 +49,11 @@
    │      4. 高通低切滤波器 (BiquadFilter highpass，消除低频嗡嗡声/喷麦)
    │      5. 5段参数均衡器 (LowShelf + 3x Peaking + HighShelf)
    │      6. 动态压缩器 (DynamicsCompressorNode + Makeup Gain 增益补偿)
+   │      7. 人声卷积混响 (Pre-Delay + 合成脉冲响应 ConvolverNode + 高频阻尼 + 干湿并行混音)
    │
    └─► [Stage 3 · 响度匹配与防爆音]
-          7. 门控响度分析 (ITU-R BS.1770 风格 LUFS 估算 / Peak dBFS)
-          8. 自动增益匹配 + 软拐点硬限制器 (tanh True-Peak Limiter)
+          8. 门控响度分析 (ITU-R BS.1770 风格 LUFS 估算 / Peak dBFS)
+          9. 自动增益匹配 + 软拐点硬限制器 (tanh True-Peak Limiter)
    │
    ▼
 优化后 AudioBuffer ──► 双层波形对比 / A-B 即时试听 / 16-bit & 24-bit 无损 WAV 编码导出
@@ -61,6 +64,8 @@
 ```text
 ├── docs/
 │   └── preview.jpg                   # 界面效果图
+├── electron/
+│   └── main.cjs                      # Electron 桌面端主进程入口（窗口配置与麦克风权限授权）
 ├── src/
 │   ├── audio/
 │   │   ├── auProcessor.ts            # AU 预设配置、三阶段离线渲染流水线、EQ 频响曲线计算
@@ -103,12 +108,34 @@ npm run dev
 
 启动后在浏览器访问终端提示的地址（默认 `http://localhost:5173`）。
 
-### 生产构建
+### 生产构建与 Windows 桌面端打包
 
 ```bash
+# Web 生产构建
 npm run build
 npm run preview
+
+# 打包为 Windows 绿色免安装桌面端 (.exe 输出在 release/ 目录)
+npm run electron:build
 ```
+
+---
+
+## 快捷键一览
+
+| 快捷键 | 功能说明 |
+| :--- | :--- |
+| `Space` | 播放 / 暂停试听 |
+| `R` | 开始 / 停止并保存录音 |
+| `P` | 录音中暂停 / 继续 |
+| `A` / `B` | 切换「A 原始干声」/「B AU 优化」 |
+| `Tab` | 在 A / B 效果间即时切换对比 |
+| `E` 或 `Ctrl + Enter` | 立即应用并渲染 AU 声音优化 |
+| `+` / `-` | 放大 / 缩小波形视图 |
+| `Esc` | 清除波形选区 / 关闭弹窗 |
+| `?` 或 `H` | 打开 / 关闭快捷键速查面板 |
+
+> 提示：在提词器编辑区或输入框中输入文字时，全局快捷键会自动暂停以免误触发。
 
 ---
 

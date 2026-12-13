@@ -3,6 +3,7 @@ import {
   AudioLines,
   Crop,
   Headphones,
+  Keyboard,
   Mic,
   Pause,
   Play,
@@ -12,6 +13,7 @@ import {
   Square,
   Upload,
   Volume2,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -84,7 +86,8 @@ export function App() {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [selection, setSelection] = useState<SelectionRange | null>(null);
   const [zoom, setZoom] = useState<number>(1);
-  const [statusMsg, setStatusMsg] = useState<string>('就绪 · 支持麦克风无损录制、音频导入与 AU 人声优化');
+  const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = useState<string>('就绪 · 支持麦克风无损录制、音频导入与 AU 人声优化（按 ? 查看快捷键）');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -431,6 +434,109 @@ export function App() {
         : activeTake.rawBuffer.duration)
     : 0;
 
+  // Global DAW Keyboard Shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (showShortcutsModal) {
+          setShowShortcutsModal(false);
+          return;
+        }
+        if (selection) {
+          setSelection(null);
+          return;
+        }
+      }
+
+      if (isEditable) return;
+
+      // ? or H -> toggle shortcut cheatsheet
+      if (e.key === '?' || e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setShowShortcutsModal((v) => !v);
+        return;
+      }
+
+      // Space -> Play / Pause playback
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!isRecording && activeTake) {
+          handleTogglePlay();
+        }
+        return;
+      }
+
+      // R -> Start / Stop Recording
+      if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (isRecording) {
+          handleStopRecord();
+        } else {
+          handleStartRecord();
+        }
+        return;
+      }
+
+      // P -> Pause / Resume Recording
+      if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey) {
+        if (isRecording) {
+          e.preventDefault();
+          handleToggleRecPause();
+        }
+        return;
+      }
+
+      // A / B / Tab -> Instant A/B comparison
+      if (e.key.toLowerCase() === 'a' && !e.ctrlKey && !e.metaKey && activeTake) {
+        e.preventDefault();
+        handleToggleAB(false);
+        return;
+      }
+      if (e.key.toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey && activeTake?.processedBuffer) {
+        e.preventDefault();
+        handleToggleAB(true);
+        return;
+      }
+      if (e.key === 'Tab' && activeTake?.processedBuffer) {
+        e.preventDefault();
+        handleToggleAB(!showProcessed);
+        return;
+      }
+
+      // Ctrl+Enter or E -> Apply & Render AU processing
+      if (((e.ctrlKey || e.metaKey) && e.key === 'Enter') || (e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey)) {
+        if (activeTake && !isProcessing && !isRecording) {
+          e.preventDefault();
+          stopPlayback();
+          processTake(activeTake, auParams, noiseProfile);
+        }
+        return;
+      }
+
+      // + / = and - -> Waveform Zoom
+      if (e.key === '=' || e.key === '+') {
+        e.preventDefault();
+        setZoom((z) => Math.min(8, Number((z * 1.5).toFixed(2))));
+        return;
+      }
+      if (e.key === '-') {
+        e.preventDefault();
+        setZoom((z) => Math.max(1, Number((z / 1.5).toFixed(2))));
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   return (
     <div className="studio-shell">
       {/* Top Studio Header */}
@@ -453,6 +559,14 @@ export function App() {
             hidden
             onChange={handleFileImport}
           />
+          <button
+            className="btn-subtle"
+            onClick={() => setShowShortcutsModal(true)}
+            title="查看全局快捷键 (按 ? 键)"
+          >
+            <Keyboard size={14} />
+            快捷键
+          </button>
           <button className="btn-subtle" onClick={() => fileInputRef.current?.click()}>
             <Upload size={14} />
             导入音频
@@ -731,6 +845,48 @@ export function App() {
           <TeleprompterPanel />
         </aside>
       </div>
+
+      {/* Keyboard Shortcuts Cheatsheet Modal */}
+      {showShortcutsModal && (
+        <div className="modal-backdrop" onClick={() => setShowShortcutsModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="panel-title">
+                <Keyboard size={16} className="accent-cyan" />
+                <span>配音工作站快捷键一览</span>
+              </div>
+              <button className="icon-btn" onClick={() => setShowShortcutsModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="shortcut-grid">
+              {[
+                { keys: ['Space'], desc: '播放 / 暂停试听' },
+                { keys: ['R'], desc: '开始 / 停止并保存录音' },
+                { keys: ['P'], desc: '录音中暂停 / 继续' },
+                { keys: ['A', 'B'], desc: '切换原始干声 (A) / AU 优化 (B)' },
+                { keys: ['Tab'], desc: '在 A / B 效果间即时切换对比' },
+                { keys: ['E', 'Ctrl+Enter'], desc: '立即应用并渲染 AU 声音优化' },
+                { keys: ['+', '-'], desc: '放大 / 缩小波形视图' },
+                { keys: ['Esc'], desc: '清除波形选区 / 关闭弹窗' },
+                { keys: ['?', 'H'], desc: '打开 / 关闭本快捷键面板' },
+              ].map((item) => (
+                <div key={item.desc} className="shortcut-row">
+                  <span className="shortcut-desc">{item.desc}</span>
+                  <div className="shortcut-keys">
+                    {item.keys.map((k) => (
+                      <kbd key={k}>{k}</kbd>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="modal-footer-hint">
+              提示：正在编辑提词器台词或输入框时，快捷键会自动暂停以免误触发。
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   applyDeEsser,
   applyNoiseGate,
   applySpectralDenoise,
+  createReverbImpulseResponse,
   dbToLinear,
   estimateAutoNoiseProfile,
 } from './dspUtils';
@@ -63,6 +64,14 @@ export function createDefaultParams(): AuEffectParams {
       kneeDb: 8,
       makeupGainDb: 3.0,
     },
+    reverb: {
+      enabled: false,
+      roomType: 'studio',
+      mix: 0.14,
+      decaySec: 0.85,
+      preDelayMs: 18,
+      dampingHz: 5200,
+    },
     normalize: {
       enabled: true,
       mode: 'lufs',
@@ -93,6 +102,7 @@ export const AU_PRESETS: PresetDefinition[] = [
       eq: { enabled: false, bands: createDefaultEqBands() },
       deEsser: { enabled: false, frequency: 6800, thresholdDb: -24, reductionDb: 4 },
       compressor: { enabled: false, thresholdDb: -18, ratio: 2.5, attackMs: 10, releaseMs: 120, kneeDb: 6, makeupGainDb: 0 },
+      reverb: { enabled: false, roomType: 'studio', mix: 0.12, decaySec: 0.8, preDelayMs: 15, dampingHz: 5000 },
       normalize: { enabled: false, mode: 'peak', targetPeakDb: -1.0, targetLufs: -16, limiterCeilingDb: -0.5 },
     },
   },
@@ -286,6 +296,50 @@ export async function renderAuProcessedBuffer(
       lastNode.connect(makeup);
       lastNode = makeup;
     }
+  }
+
+  // Vocal Reverb (Parallel Dry/Wet with Pre-Delay + Convolver + High-Cut Damping)
+  if (params.reverb.enabled && params.reverb.mix > 0.005) {
+    const dryGain = offlineCtx.createGain();
+    const wetGain = offlineCtx.createGain();
+    const sumNode = offlineCtx.createGain();
+
+    const mix = Math.max(0, Math.min(0.7, params.reverb.mix));
+    dryGain.gain.value = Math.cos(mix * Math.PI * 0.5);
+    wetGain.gain.value = Math.sin(mix * Math.PI * 0.5);
+
+    const preDelay = offlineCtx.createDelay(0.2);
+    preDelay.delayTime.value = Math.max(0, params.reverb.preDelayMs) / 1000;
+
+    const convolver = offlineCtx.createConvolver();
+    convolver.buffer = createReverbImpulseResponse(
+      offlineCtx,
+      params.reverb.decaySec,
+      params.reverb.roomType
+    );
+
+    // High-cut damping keeps reverb tail warm and prevents sibilance splash
+    const dampFilter = offlineCtx.createBiquadFilter();
+    dampFilter.type = 'lowpass';
+    dampFilter.frequency.value = params.reverb.dampingHz;
+    dampFilter.Q.value = 0.707;
+
+    // Gentle low-cut on wet path prevents muddy low-end buildup
+    const wetHpf = offlineCtx.createBiquadFilter();
+    wetHpf.type = 'highpass';
+    wetHpf.frequency.value = 180;
+
+    lastNode.connect(dryGain);
+    dryGain.connect(sumNode);
+
+    lastNode.connect(preDelay);
+    preDelay.connect(wetHpf);
+    wetHpf.connect(convolver);
+    convolver.connect(dampFilter);
+    dampFilter.connect(wetGain);
+    wetGain.connect(sumNode);
+
+    lastNode = sumNode;
   }
 
   lastNode.connect(offlineCtx.destination);

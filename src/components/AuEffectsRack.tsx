@@ -4,6 +4,7 @@ import {
   AudioWaveform,
   Gauge,
   Power,
+  Radio,
   RotateCcw,
   ShieldCheck,
   Sliders,
@@ -27,7 +28,7 @@ interface AuEffectsRackProps {
   onApplyProcess: () => void;
 }
 
-type RackTab = 'eq' | 'denoise' | 'dynamics' | 'loudness';
+type RackTab = 'eq' | 'denoise' | 'dynamics' | 'reverb' | 'loudness';
 
 export const AuEffectsRack: React.FC<AuEffectsRackProps> = ({
   params,
@@ -222,6 +223,14 @@ export const AuEffectsRack: React.FC<AuEffectsRackProps> = ({
           <Activity size={14} />
           <span>压缩器 & 齿音消除</span>
           <span className={`dot ${params.compressor.enabled || params.deEsser.enabled ? 'on' : ''}`} />
+        </button>
+        <button
+          className={`rack-tab ${activeTab === 'reverb' ? 'active' : ''}`}
+          onClick={() => setActiveTab('reverb')}
+        >
+          <Radio size={14} />
+          <span>人声混响 (Reverb)</span>
+          <span className={`dot ${params.reverb.enabled ? 'on' : ''}`} />
         </button>
         <button
           className={`rack-tab ${activeTab === 'loudness' ? 'active' : ''}`}
@@ -704,6 +713,147 @@ export const AuEffectsRack: React.FC<AuEffectsRackProps> = ({
                       ...params,
                       bypassAll: false,
                       deEsser: { ...params.deEsser, reductionDb: Number(e.target.value) },
+                    })
+                  }
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'reverb' && (
+          <div className="rack-card">
+            <div className="module-row-header">
+              <label className="toggle-label">
+                <input
+                  type="checkbox"
+                  checked={params.reverb.enabled}
+                  onChange={(e) =>
+                    onChangeParams({
+                      ...params,
+                      bypassAll: false,
+                      reverb: { ...params.reverb, enabled: e.target.checked },
+                    })
+                  }
+                />
+                <span>人声卷积混响 (AU Studio Reverb · 增添空间包裹感与润色)</span>
+              </label>
+              <div className="segmented-control">
+                {(
+                  [
+                    { id: 'vocal-booth', label: '人声棚', decay: 0.45, pre: 10 },
+                    { id: 'studio', label: '演播室', decay: 0.85, pre: 18 },
+                    { id: 'hall', label: '温暖大厅', decay: 1.65, pre: 28 },
+                    { id: 'cinema', label: '剧场影院', decay: 2.4, pre: 38 },
+                  ] as const
+                ).map((room) => (
+                  <button
+                    key={room.id}
+                    className={params.reverb.roomType === room.id ? 'active' : ''}
+                    onClick={() =>
+                      onChangeParams({
+                        ...params,
+                        bypassAll: false,
+                        reverb: {
+                          ...params.reverb,
+                          enabled: true,
+                          roomType: room.id,
+                          decaySec: room.decay,
+                          preDelayMs: room.pre,
+                        },
+                      })
+                    }
+                  >
+                    {room.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rack-two-col">
+              <div className="slider-row">
+                <div className="slider-head">
+                  <span>干湿比 (Wet Mix · 配音建议 8%~20%)</span>
+                  <span className="accent-cyan">{Math.round(params.reverb.mix * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.6}
+                  step={0.01}
+                  value={params.reverb.mix}
+                  disabled={!params.reverb.enabled}
+                  onChange={(e) =>
+                    onChangeParams({
+                      ...params,
+                      bypassAll: false,
+                      reverb: { ...params.reverb, mix: Number(e.target.value) },
+                    })
+                  }
+                />
+              </div>
+
+              <div className="slider-row">
+                <div className="slider-head">
+                  <span>混响尾音时长 (Decay Time)</span>
+                  <span>{params.reverb.decaySec.toFixed(2)} s</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={3.8}
+                  step={0.05}
+                  value={params.reverb.decaySec}
+                  disabled={!params.reverb.enabled}
+                  onChange={(e) =>
+                    onChangeParams({
+                      ...params,
+                      bypassAll: false,
+                      reverb: { ...params.reverb, decaySec: Number(e.target.value) },
+                    })
+                  }
+                />
+              </div>
+
+              <div className="slider-row">
+                <div className="slider-head">
+                  <span>预延迟 (Pre-Delay · 保留吐字清晰度)</span>
+                  <span>{params.reverb.preDelayMs} ms</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={80}
+                  step={2}
+                  value={params.reverb.preDelayMs}
+                  disabled={!params.reverb.enabled}
+                  onChange={(e) =>
+                    onChangeParams({
+                      ...params,
+                      bypassAll: false,
+                      reverb: { ...params.reverb, preDelayMs: Number(e.target.value) },
+                    })
+                  }
+                />
+              </div>
+
+              <div className="slider-row">
+                <div className="slider-head">
+                  <span>高频阻尼 (Damping · 柔和尾音防刺耳)</span>
+                  <span>{(params.reverb.dampingHz / 1000).toFixed(1)} kHz</span>
+                </div>
+                <input
+                  type="range"
+                  min={1800}
+                  max={12000}
+                  step={200}
+                  value={params.reverb.dampingHz}
+                  disabled={!params.reverb.enabled}
+                  onChange={(e) =>
+                    onChangeParams({
+                      ...params,
+                      bypassAll: false,
+                      reverb: { ...params.reverb, dampingHz: Number(e.target.value) },
                     })
                   }
                 />

@@ -58,7 +58,17 @@ export interface AuEffectParams {
     makeupGainDb: number;   // -6 to +24 dB
   };
 
-  // 7. Loudness Normalize & Hard Limiter (响度标准化 & 硬限制器)
+  // 7. Vocal Reverb (人声混响 - 卷积脉冲混响)
+  reverb: {
+    enabled: boolean;
+    roomType: 'studio' | 'vocal-booth' | 'hall' | 'cinema';
+    mix: number;            // 0 to 0.6 (Wet ratio)
+    decaySec: number;       // 0.2 to 4.0 s
+    preDelayMs: number;     // 0 to 80 ms
+    dampingHz: number;      // 1500 to 12000 Hz (warmth high-cut)
+  };
+
+  // 8. Loudness Normalize & Hard Limiter (响度标准化 & 硬限制器)
   normalize: {
     enabled: boolean;
     mode: 'peak' | 'lufs';
