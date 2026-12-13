@@ -10,6 +10,7 @@ function createWindow() {
     minWidth: 1080,
     minHeight: 700,
     title: 'VoxStudio AU · 配音辅助录音与优化工作站',
+    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     backgroundColor: '#090b10',
     autoHideMenuBar: true,
     webPreferences: {

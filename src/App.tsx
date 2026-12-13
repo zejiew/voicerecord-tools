@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AudioLines,
   Crop,
   Headphones,
   Keyboard,
@@ -543,10 +542,13 @@ export function App() {
       <header className="studio-header">
         <div className="brand-block">
           <div className="brand-icon">
-            <AudioLines size={20} />
+            <img src="./app-icon.png" alt="VoxStudio AU" className="brand-icon-img" />
           </div>
           <div>
-            <h1 className="brand-title">VoxStudio AU · 配音辅助录音与优化工作站</h1>
+            <div className="brand-title-row">
+              <h1 className="brand-title">VoxStudio AU · 配音辅助录音与优化工作站</h1>
+              <span className="author-signature">构建by星汐&amp;zejiew</span>
+            </div>
             <p className="brand-sub">{statusMsg}</p>
           </div>
         </div>
